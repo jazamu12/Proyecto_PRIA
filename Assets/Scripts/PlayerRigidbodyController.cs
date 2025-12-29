@@ -26,14 +26,7 @@ public class PlayerRigidbodyController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         capsuleCollider = GetComponent<CapsuleCollider>();
-        
-        CharacterController cc = GetComponent<CharacterController>();
-        if (cc is not null)
-        {
-            Debug.LogError("¡ELIMINA el Character Controller! No puede usarse con Rigidbody.");
-            Destroy(cc);
-        }
-        
+    
         rb.mass = 1f;
         rb.linearDamping = 0f;
         rb.angularDamping = 0f;
@@ -42,6 +35,7 @@ public class PlayerRigidbodyController : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
     }
+
 
     void Update()
     {

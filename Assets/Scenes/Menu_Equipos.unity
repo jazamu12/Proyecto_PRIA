@@ -426,7 +426,7 @@ MonoBehaviour:
           m_StringArgument: Main
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 1732996144}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: Selector_Equipos, Assembly-CSharp
         m_MethodName: SelectRed
         m_Mode: 1
@@ -1302,8 +1302,6 @@ GameObject:
   - component: {fileID: 1732996143}
   - component: {fileID: 1732996142}
   - component: {fileID: 1732996144}
-  - component: {fileID: 1732996146}
-  - component: {fileID: 1732996145}
   m_Layer: 0
   m_Name: Manager
   m_TagString: Untagged
@@ -1347,33 +1345,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1732996141}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6e26e69cc25e77943996e89c755acaed, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
---- !u!114 &1732996145
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1732996141}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9ae3d82ce70eb974ea63b11dc0a5cdc9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  redSpawns: []
-  blueSpawns: []
---- !u!114 &1732996146
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1732996141}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: -1199893898, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Script: {fileID: 11500000, guid: b881b4768a9c47f44aece51937192b09, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1 &1759091221
@@ -1683,7 +1655,7 @@ MonoBehaviour:
           m_StringArgument: Main
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 1732996144}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: Selector_Equipos, Assembly-CSharp
         m_MethodName: SelectBlue
         m_Mode: 1

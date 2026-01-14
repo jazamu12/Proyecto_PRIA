@@ -45,7 +45,7 @@ public class Selector_Equipos : MonoBehaviour
         Transform spawn = GetSpawnPoint(team);
         GameObject player = Instantiate(playerPrefab, spawn.position, Quaternion.identity);
 
-        player.GetComponent<Player>().team = team;
+       // player.GetComponent<Player>().team = team;
         RegisterPlayer(player, team);
         Debug.Log("<color=green>Jugador instanciado en equipo: " + team + 
                   " | Spawn usado: " + spawn.name + 

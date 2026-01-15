@@ -216,7 +216,8 @@ namespace Starter.Shooter
 			KCC.SetLookRotation(input.LookRotation, -90f, 90f);
 
 			// It feels better when player falls quicker
-			KCC.SetGravity(KCC.RealVelocity.y >= 0f ? UpGravity : DownGravity);
+			float g = (KCC.RealVelocity.y >= 0f ? UpGravity : DownGravity);
+			KCC.SetGravity(-g);
 
 			// Calculate correct move direction from input (rotated based on latest KCC rotation)
 			var moveDirection = KCC.TransformRotation * new Vector3(input.MoveDirection.x, 0f, input.MoveDirection.y);
@@ -252,6 +253,7 @@ namespace Starter.Shooter
 
 			if (input.Fire)
 			{
+				Debug.Log("Disparando!");
 				Fire();
 			}
 		}

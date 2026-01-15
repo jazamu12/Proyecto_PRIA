@@ -43,8 +43,8 @@ namespace Starter.Shooter
             var moveDirection = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             _input.MoveDirection = moveDirection.normalized;
 
-            _input.Fire |= Input.GetButtonDown("Fire1");
-            _input.Jump |= Input.GetButtonDown("Jump");
+            _input.Fire |= Input.GetButton("Fire1");
+            _input.Jump |= Input.GetButton("Jump");
         }
     }
 }

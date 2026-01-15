@@ -4821,6 +4821,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   MaxScore: 30
   PlayerPrefab: {fileID: 485315970373085224, guid: 76052b940a4752a488687eaf5f579db9, type: 3}
+  VictoryCanvas: {fileID: 0}
+  VictoryText: {fileID: 0}
   MaxPlayersPerTeam: 3
 --- !u!4 &2104350722
 Transform:

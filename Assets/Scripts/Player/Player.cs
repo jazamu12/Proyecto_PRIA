@@ -49,7 +49,8 @@ namespace Starter.Shooter
 		public AudioSource FootstepSound;
 		public AudioClip JumpAudioClip;
 		public AudioClip LandAudioClip;
-
+		[Networked, HideInInspector]
+		public Team team { get; set; }
 		[Header("VFX")]
 		public ParticleSystem DustParticles;
 
@@ -65,6 +66,7 @@ namespace Starter.Shooter
 		[Networked]
 		private Vector3 _hitNormal { get; set; }
 		[Networked]
+		
 		private int _fireCount { get; set; }
 
 		// Animation IDs

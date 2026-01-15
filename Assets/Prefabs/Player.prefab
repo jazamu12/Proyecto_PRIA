@@ -776,6 +776,7 @@ MonoBehaviour:
   FootstepSound: {fileID: 0}
   JumpAudioClip: {fileID: 0}
   LandAudioClip: {fileID: 0}
+  _team: 0
   DustParticles: {fileID: 0}
   _Nickname: 
   _ChickenKills: 0

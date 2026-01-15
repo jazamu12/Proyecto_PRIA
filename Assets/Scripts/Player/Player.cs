@@ -22,7 +22,6 @@ namespace Starter.Shooter
 		public Collider Hitbox;
 		public Renderer[] HeadRenderers;
 		public GameObject[] FirstPersonOverlayObjects;
-		public Team Team; // Red o Blue
 
 		[Header("Movement Setup")]
 		public float WalkSpeed = 2f;
@@ -50,8 +49,7 @@ namespace Starter.Shooter
 		public AudioSource FootstepSound;
 		public AudioClip JumpAudioClip;
 		public AudioClip LandAudioClip;
-		[Networked, HideInInspector]
-		public Team team { get; set; }
+
 		[Header("VFX")]
 		public ParticleSystem DustParticles;
 
@@ -67,7 +65,6 @@ namespace Starter.Shooter
 		[Networked]
 		private Vector3 _hitNormal { get; set; }
 		[Networked]
-		
 		private int _fireCount { get; set; }
 
 		// Animation IDs
@@ -125,30 +122,26 @@ namespace Starter.Shooter
 		public override void FixedUpdateNetwork()
 		{
 			if (KCC.Position.y < -15f)
-			{
-				// Player fell, let's kill him
 				Health.TakeHit(1000);
-			}
 
 			if (Health.IsFinished)
-			{
-				// Player is dead and death timer is finished, let's respawn the player
-				Respawn(_gameManager.GetSpawnPosition(this.Team));
-			}
+				Respawn(_gameManager.GetSpawnPosition());
 
-			var input = Health.IsAlive ? PlayerInput.CurrentInput : default;
+			// IMPORTANTE: solo el jugador con InputAuthority aporta input
+			var input = (HasInputAuthority && Health.IsAlive) ? PlayerInput.CurrentInput : default;
 			ProcessInput(input);
 
 			if (KCC.IsGrounded)
-			{
-				// Stop jumping
 				_isJumping = false;
-			}
 
 			KCC.SetActive(Health.IsAlive);
 
-			PlayerInput.ResetInput();
+			// IMPORTANTE: solo el local resetea su input
+			if (HasInputAuthority)
+				PlayerInput.ResetInput();
 		}
+
+
 
 		public override void Render()
 		{
@@ -212,7 +205,9 @@ namespace Starter.Shooter
 			KCC.SetLookRotation(input.LookRotation, -90f, 90f);
 
 			// It feels better when player falls quicker
-			KCC.SetGravity(KCC.RealVelocity.y >= 0f ? UpGravity : DownGravity);
+			float g = (KCC.RealVelocity.y >= 0f ? UpGravity : DownGravity);
+			KCC.SetGravity(-g); // siempre hacia abajo
+
 
 			// Calculate correct move direction from input (rotated based on latest KCC rotation)
 			var moveDirection = KCC.TransformRotation * new Vector3(input.MoveDirection.x, 0f, input.MoveDirection.y);

@@ -2,19 +2,26 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using Fusion;
+using TMPro;
 
 namespace Starter.Shooter
 {
     public sealed class GameManager : NetworkBehaviour
     {
-        public Player PlayerPrefab;
+        public int MaxScore = 30;
 
+        public Player PlayerPrefab;
+        public int RedTeamScore { get; private set; }
+        public GameObject VictoryCanvas;
+        public TextMeshProUGUI VictoryText;
+        public int BlueTeamScore { get; private set; } = 0;
         [Networked] public PlayerRef BestHunter { get; set; }
         public Player LocalPlayer { get; private set; }
 
         public int MaxPlayersPerTeam = 3;
 
         private SpawnPoint[] _spawnPoints;
+        public event System.Action<int, int> OnScoreChanged;
 
         // Conteo de jugadores por equipo
         private Dictionary<Team, int> _teamCounts = new Dictionary<Team, int>()
@@ -22,6 +29,34 @@ namespace Starter.Shooter
             { Team.Red, 0 },
             { Team.Blue, 0 }
         };
+
+        public void AddPointToOppositeTeam(Team deadPlayerTeam)
+        {
+            if (deadPlayerTeam == Team.Red)
+                BlueTeamScore++;
+            else
+                RedTeamScore++;
+
+            // Llamar al evento para actualizar la UI
+            OnScoreChanged?.Invoke(RedTeamScore, BlueTeamScore);
+
+            Debug.Log($"Score: Red {RedTeamScore} - Blue {BlueTeamScore}");
+
+            // Revisar si algún equipo ganó
+            CheckVictory();
+        }
+
+        private void CheckVictory()
+        {
+            if (RedTeamScore >= MaxScore)
+            {
+                EndGame(Team.Red);
+            }
+            else if (BlueTeamScore >= MaxScore)
+            {
+                EndGame(Team.Blue);
+            }
+        }
 
         public override void Spawned()
         {
@@ -94,6 +129,35 @@ namespace Starter.Shooter
             }
 
             LocalPlayer = null;
+        }
+
+        private void EndGame(Team winningTeam)
+        {
+            Debug.Log($"{winningTeam} team wins!");
+
+            // Activar canvas de victoria
+            if (VictoryCanvas != null && VictoryText != null)
+            {
+                VictoryCanvas.SetActive(true);
+                VictoryText.text = $"{winningTeam} Team Wins!";
+            }
+
+            // Deshabilitar controles de los jugadores si quieres
+            // Ejemplo:
+            foreach (var player in FindObjectsOfType<Player>())
+            {
+                player.KCC.SetActive(false);
+                player.PlayerInput.enabled = false;
+            }
+
+            // Opcional: reiniciar escena tras unos segundos
+            Invoke(nameof(RestartGame), 5f);
+        }
+
+        private void RestartGame()
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
     }
 }

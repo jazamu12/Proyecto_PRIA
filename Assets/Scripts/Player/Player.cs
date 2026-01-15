@@ -132,7 +132,11 @@ namespace Starter.Shooter
 
 			if (Health.IsFinished)
 			{
-				// Player is dead and death timer is finished, let's respawn the player
+				// Sumar punto al equipo contrario
+				if (_gameManager != null)
+					_gameManager.AddPointToOppositeTeam(this.Team);
+
+				// Respawn
 				Respawn(_gameManager.GetSpawnPosition(this.Team));
 			}
 

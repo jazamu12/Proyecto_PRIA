@@ -759,7 +759,7 @@ MonoBehaviour:
   FirstPersonOverlayObjects: []
   WalkSpeed: 2
   JumpImpulse: 10
-  UpGravity: -25
+  UpGravity: 25
   DownGravity: 40
   GroundAcceleration: 10
   GroundDeceleration: 25
@@ -818,8 +818,8 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
+  m_UseGravity: 0
+  m_IsKinematic: 1
   m_Interpolate: 1
   m_Constraints: 80
   m_CollisionDetection: 2
@@ -858,7 +858,7 @@ MonoBehaviour:
     StepMinPushBack: 0.5
     StepGroundCheckRadiusScale: 0.5
     StepRequireGroundTarget: 0
-    SnapDistance: 0.25
+    SnapDistance: 0.1
     SnapSpeed: 4
 --- !u!1 &1977551370024481296
 GameObject:
@@ -3404,7 +3404,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: d712d89de25259045a96293bf603f4cc, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 1
+      value: 0.006
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: d712d89de25259045a96293bf603f4cc, type: 3}
       propertyPath: m_LocalPosition.y
@@ -3445,6 +3445,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: d712d89de25259045a96293bf603f4cc, type: 3}
       propertyPath: m_Name
       value: Player Scale Ref
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: d712d89de25259045a96293bf603f4cc, type: 3}
+      propertyPath: m_Layer
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

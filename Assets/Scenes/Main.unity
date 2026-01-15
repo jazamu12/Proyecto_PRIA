@@ -6758,7 +6758,7 @@ GameObject:
   - component: {fileID: 1711813854757470780}
   - component: {fileID: 3469287838484903672}
   - component: {fileID: 3469287838484903673}
-  m_Layer: 6
+  m_Layer: 0
   m_Name: Suelo
   m_TagString: Untagged
   m_Icon: {fileID: 0}

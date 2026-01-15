@@ -22,6 +22,7 @@ namespace Starter.Shooter
 		public Collider Hitbox;
 		public Renderer[] HeadRenderers;
 		public GameObject[] FirstPersonOverlayObjects;
+		public Team Team; // Red o Blue
 
 		[Header("Movement Setup")]
 		public float WalkSpeed = 2f;
@@ -132,7 +133,7 @@ namespace Starter.Shooter
 			if (Health.IsFinished)
 			{
 				// Player is dead and death timer is finished, let's respawn the player
-				Respawn(_gameManager.GetSpawnPosition());
+				Respawn(_gameManager.GetSpawnPosition(this.Team));
 			}
 
 			var input = Health.IsAlive ? PlayerInput.CurrentInput : default;

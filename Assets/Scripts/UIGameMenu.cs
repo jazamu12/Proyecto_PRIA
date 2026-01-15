@@ -37,7 +37,6 @@ namespace Starter
 		{
 			Debug.Log("Starting Game");
 			await Disconnect();
-			Debug.Log("Equipo Azul seleccionado");
 			PlayerPrefs.SetString("PlayerName", NicknameText.text);
 
 			_runnerInstance = Instantiate(RunnerPrefab);

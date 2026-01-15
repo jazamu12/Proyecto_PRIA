@@ -7,10 +7,12 @@ namespace Starter.Shooter
     /// </summary>
     public class SpawnPoint : MonoBehaviour
     {
+        public Team Team; // Este spawn pertenece a un equipo
         public float Radius = 1f;
 
         private void OnDrawGizmosSelected()
         {
+            Gizmos.color = Team == Team.Red ? Color.red : Color.blue;
             Gizmos.DrawWireSphere(transform.position, Radius);
         }
     }

@@ -78,6 +78,8 @@ namespace Starter.Shooter
                 Quaternion.identity,
                 Runner.LocalPlayer
             );
+            LocalPlayer.Team = selectedTeam;       // Para lógica local
+            LocalPlayer.team = selectedTeam;
 
             Runner.SetPlayerObject(Runner.LocalPlayer, LocalPlayer.Object);
 

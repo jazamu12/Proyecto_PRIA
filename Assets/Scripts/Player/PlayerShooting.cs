@@ -1,40 +1,54 @@
-﻿using UnityEngine;
+﻿using Starter.Shooter;
+using UnityEngine;
 
 public class PlayerShooting : MonoBehaviour
 {
-    public Camera playerCamera;       // Cámara del jugador
-    public GameObject projectilePrefab; // Prefab del proyectil
-    public Transform firePoint;       // El punto de disparo (por lo general, la cámara o una posición frente al jugador)
-    public float fireRate = 0.5f;     // Tasa de disparo (en segundos)
-    public float projectileSpeed = 20f; // Velocidad del proyectil
+    public Camera playerCamera;
+    public Transform firePoint;
+    public GameObject projectilePrefab;
+    public LayerMask hitMask;
+
+    public float projectileSpeed = 20f;
+    public float fireRate = 0.5f;
 
     private float nextFireTime = 0f;
 
     void Update()
     {
-        // Detectar si se presiona el botón de disparo (por defecto "Fire1", que está configurado en "Ctrl" o el botón izquierdo del ratón)
         if (Input.GetButton("Fire1") && Time.time >= nextFireTime)
         {
-            nextFireTime = Time.time + fireRate; // Controlar la tasa de disparo
-            Shoot();
+            nextFireTime = Time.time + fireRate;
+            Fire();
         }
     }
 
-    void Shoot()
+    void Fire()
     {
-        // Si el prefab de proyectil no está asignado, salir
-        if (!projectilePrefab || !playerCamera)
-            return;
+        Vector3 shootDirection = playerCamera.transform.forward;
+        RaycastHit hitInfo;
 
-        // Crear el proyectil en el punto de disparo
-        Vector3 shootDirection = playerCamera.transform.forward; // Dirección de disparo: hacia donde apunta la cámara
-        GameObject projectile = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
-
-        // Llamar al método Launch del proyectil para darle dirección y velocidad
-        Projectile projScript = projectile.GetComponent<Projectile>();
-        if (projScript)
+        // Hitscan: aplica daño
+        if (Physics.Raycast(playerCamera.transform.position, shootDirection, out hitInfo, 200f, hitMask))
         {
-            projScript.Launch(shootDirection);
+            Player targetPlayer = hitInfo.collider.GetComponentInParent<Player>();
+            if (targetPlayer != null)
+            {
+                // No daño a ti mismo ni a tu equipo
+                Player shooterPlayer = GetComponent<Player>();
+                if (targetPlayer != shooterPlayer && targetPlayer.Team != shooterPlayer.Team)
+                {
+                    targetPlayer.Health.TakeHit(1, true);
+                }
+            }
+        }
+
+        // Proyectil visual
+        if (projectilePrefab != null)
+        {
+            GameObject proj = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
+            Projectile projScript = proj.GetComponent<Projectile>();
+            if (projScript != null)
+                projScript.Launch(shootDirection); // solo movimiento visual
         }
     }
 }

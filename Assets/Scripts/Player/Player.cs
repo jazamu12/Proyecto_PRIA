@@ -10,6 +10,7 @@ namespace Starter.Shooter
 	/// </summary>
 	public sealed class Player : NetworkBehaviour
 	{
+
 		[Header("References")]
 		public Health Health;
 		public SimpleKCC KCC;
@@ -23,8 +24,9 @@ namespace Starter.Shooter
 		public Renderer[] HeadRenderers;
 		public GameObject[] FirstPersonOverlayObjects;
 		public Team Team; // Red o Blue
-
-		[Header("Movement Setup")]
+        public Transform firePoint;
+        public GameObject projectilePrefab;
+        [Header("Movement Setup")]
 		public float WalkSpeed = 2f;
 		public float JumpImpulse = 10f;
 		public float UpGravity = 25f;
@@ -67,7 +69,7 @@ namespace Starter.Shooter
 		[Networked]
 		private Vector3 _hitNormal { get; set; }
 		[Networked]
-		
+
 		private int _fireCount { get; set; }
 
 		// Animation IDs
@@ -82,13 +84,13 @@ namespace Starter.Shooter
 		private int _visibleFireCount;
 
 		private GameManager _gameManager;
-
+		private bool _isDeadHandled = false;
 		public override void Spawned()
 		{
 			if (HasStateAuthority)
 			{
 				_gameManager = FindObjectOfType<GameManager>();
-
+				Health.Killed += OnKilled;
 				// Set player nickname that is saved in UIGameMenu
 				Nickname = PlayerPrefs.GetString("PlayerName");
 			}
@@ -121,36 +123,43 @@ namespace Starter.Shooter
 				KCC.Settings.ForcePredictedLookRotation = true;
 			}
 		}
+		private void OnKilled(Health health)
+		{
+			if (_isDeadHandled)
+				return;
 
+			_isDeadHandled = true;
+
+			// Sumar punto al equipo contrario
+			if (_gameManager != null)
+				_gameManager.AddPointToOppositeTeam(this.Team);
+
+			// Respawnear inmediatamente en un spawn de tu equipo
+			if (_gameManager != null)
+			{
+				Vector3 spawnPos = _gameManager.GetSpawnPosition(this.Team);
+				Respawn(spawnPos);
+			}
+
+			// Resetear flag para permitir futuras muertes
+			_isDeadHandled = false;
+		}
 		public override void FixedUpdateNetwork()
 		{
-			if (KCC.Position.y < -15f)
+			// Kill al caer
+			if (KCC.Position.y < -15f && Health.IsAlive)
 			{
-				// Player fell, let's kill him
 				Health.TakeHit(1000);
 			}
 
-			if (Health.IsFinished)
-			{
-				// Sumar punto al equipo contrario
-				if (_gameManager != null)
-					_gameManager.AddPointToOppositeTeam(this.Team);
-
-				// Respawn
-				Respawn(_gameManager.GetSpawnPosition(this.Team));
-			}
-
+			// Procesar input
 			var input = Health.IsAlive ? PlayerInput.CurrentInput : default;
 			ProcessInput(input);
 
 			if (KCC.IsGrounded)
-			{
-				// Stop jumping
 				_isJumping = false;
-			}
 
 			KCC.SetActive(Health.IsAlive);
-
 			PlayerInput.ResetInput();
 		}
 
@@ -260,33 +269,28 @@ namespace Starter.Shooter
 
 		private void Fire()
 		{
-			// Clear hit position in case nothing will be hit
-			_hitPosition = Vector3.zero;
+			Vector3 shootDirection = CameraHandle.transform.forward;
 
-			// Whole projectile path and effects are immediately processed (= hitscan projectile)
-			if (Physics.Raycast(CameraHandle.position, CameraHandle.forward, out var hitInfo, 200f, HitMask))
+			// Hitscan
+			if (Physics.Raycast(CameraHandle.position, shootDirection, out var hitInfo, 200f, HitMask))
 			{
-				// Deal damage
-				var health = hitInfo.collider != null ? hitInfo.collider.GetComponentInParent<Health>() : null;
-				if (health != null)
+				Player targetPlayer = hitInfo.collider.GetComponentInParent<Player>();
+				if (targetPlayer != null && targetPlayer != this && targetPlayer.Team != this.Team)
 				{
-					health.TakeHit(1, true);
+					targetPlayer.Health.TakeHit(1, true);
 				}
-
-				// Save hit point to correctly show bullet path on all clients.
-				// This however works only for single projectile per FUN and with higher fire cadence
-				// some projectiles might not be fired on proxies because we save only the position
-				// of the LAST hit.
-				_hitPosition = hitInfo.point;
-				_hitNormal = hitInfo.normal;
 			}
 
-			// In this example projectile count property (fire count) is used not only for weapon fire effects
-			// but to spawn the projectile visuals themselves.
-			_fireCount++;
+			// Proyectil visual
+			if (projectilePrefab != null && firePoint != null)
+			{
+				GameObject proj = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
+				proj.GetComponent<Projectile>()?.Launch(shootDirection);
+			}
 		}
 
-		private void Respawn(Vector3 position)
+
+        private void Respawn(Vector3 position)
 		{
 			ChickenKills = 0;
 			Health.Revive();

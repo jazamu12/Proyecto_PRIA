@@ -15076,12 +15076,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a1315c28a0152d4fb471056143bd848, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  MaxScore: 30
+  MaxScore: 10
   PlayerPrefab: {fileID: 803226760534492310, guid: de0ccecf737f1504baf8371a98a6ea23, type: 3}
-  VictoryCanvas: {fileID: 0}
-  VictoryText: {fileID: 0}
+  VictoryCanvas: {fileID: 1302566042}
+  VictoryText: {fileID: 1833962439}
   _RedTeamScore: 0
   _BlueTeamScore: 0
+  _GameEnded:
+    _value: 0
+  _WinningTeam: 0
   MaxPlayersPerTeam: 3
 --- !u!114 &1841562140986251745
 MonoBehaviour:

@@ -36,5 +36,7 @@ namespace Starter
             if (_cameraTransform != null)
                 transform.rotation = _cameraTransform.rotation;
         }
+        
+        
     }
 }

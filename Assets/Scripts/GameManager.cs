@@ -20,7 +20,12 @@ namespace Starter.Shooter
 
         [Networked]
         public PlayerRef BestHunter { get; set; }
+        
+        [Networked, OnChangedRender(nameof(OnGameEnded))]
+        public NetworkBool GameEnded { get; set; }
 
+        [Networked]
+        public Team WinningTeam { get; set; }
         public Player LocalPlayer { get; private set; }
         public int MaxPlayersPerTeam = 3;
 
@@ -162,10 +167,30 @@ namespace Starter.Shooter
 
         private void EndGame(Team winningTeam)
         {
+            if (!HasStateAuthority)
+                return;
+
+            WinningTeam = winningTeam;
+            GameEnded = true;
+        }
+
+        private void RestartGame()
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
+            );
+        }
+        private void OnGameEnded()
+        {
+            if (!GameEnded)
+                return;
+
+            Debug.Log($"[GameManager] Game ended. Winner: {WinningTeam}");
+
             if (VictoryCanvas != null && VictoryText != null)
             {
                 VictoryCanvas.SetActive(true);
-                VictoryText.text = $"{winningTeam} Team Wins!";
+                VictoryText.text = $"{WinningTeam} Team Wins!";
             }
 
             foreach (var player in FindObjectsOfType<Player>())
@@ -175,13 +200,6 @@ namespace Starter.Shooter
             }
 
             Invoke(nameof(RestartGame), 5f);
-        }
-
-        private void RestartGame()
-        {
-            UnityEngine.SceneManagement.SceneManager.LoadScene(
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
-            );
         }
     }
 }

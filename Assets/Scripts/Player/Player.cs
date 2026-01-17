@@ -49,7 +49,7 @@ namespace Starter.Shooter
         public AudioClip JumpAudioClip;
         public AudioClip LandAudioClip;
 
-        [Networked, HideInInspector]
+        [Networked, OnChangedRender(nameof(OnTeamChanged))]
         public Team Team { get; set; }
 
         [Header("VFX")]
@@ -123,8 +123,12 @@ namespace Starter.Shooter
                 for (int i = 0; i < FirstPersonOverlayObjects.Length; i++)
                     FirstPersonOverlayObjects[i].layer = LayerMask.NameToLayer("Default");
             }
+            UpdateNameplateColor();
         }
-
+        private void OnTeamChanged()
+        {
+            UpdateNameplateColor();
+        }
         // NUEVO: RPC que se ejecuta en el servidor para manejar muerte
         public void ServerRespawn()
         {
@@ -159,7 +163,14 @@ namespace Starter.Shooter
     
             Debug.Log($"[Player] ServerRespawn completed - Transform position: {transform.position}, KCC position: {KCC.Position}");
         }
+        private void UpdateNameplateColor()
+        {
+            if (Nameplate == null)
+                return;
 
+            Color teamColor = Team == Team.Red ? Color.red : Color.blue;
+            Nameplate.SetTeamColor(teamColor);
+        }
         public override void FixedUpdateNetwork()
         {
             // Si no está vivo, desactivar KCC pero NO procesar input

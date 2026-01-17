@@ -122,19 +122,23 @@ namespace Starter.Shooter
 
 			if (IsAlive == false)
 			{
-				// Entity died, let's start death cooldown
 				_networkHealth = 0;
 				_deathCooldown = TickTimer.CreateFromSeconds(Runner, DeathTime);
 
-				Debug.Log($"[Health] Player died! Invoking Killed event on server");
-
-				// IMPORTANTE: Invocar el evento Killed directamente en el servidor
-				// El servidor tiene state authority y es quien maneja el respawn
-				Killed?.Invoke(this);
-
+				Debug.Log($"[Health] Player died!");
+				
+				Player player = GetComponent<Player>();
+				if (player != null)
+				{
+					GameManager gm = FindObjectOfType<GameManager>();
+					if (gm != null)
+					{
+						gm.RPC_PlayerDied(player.Team);
+						player.ServerRespawn();
+					}
+				}
 				if (reportKill)
 				{
-					// Opcionalmente, notificar al killer (para estadísticas, UI, etc)
 					RPC_NotifyKiller(info.Source);
 				}
 			}

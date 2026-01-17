@@ -3,56 +3,67 @@ using UnityEngine;
 using TMPro;
 using System.Collections;
 
-public class ScoreUI : MonoBehaviour
+namespace Starter.Shooter
 {
-    public TextMeshProUGUI RedScoreText;
-    public TextMeshProUGUI BlueScoreText;
-
-    private GameManager _gameManager;
-
-    private void Start()
+    public class UIScore : MonoBehaviour
     {
-        StartCoroutine(WaitForGameManager());
-    }
+        [Header("UI References")]
+        public TextMeshProUGUI RedScoreText;
+        public TextMeshProUGUI BlueScoreText;
 
-    private IEnumerator WaitForGameManager()
-    {
-        // Esperar hasta encontrar un GameManager válido
-        yield return new WaitForSeconds(0.5f); // Dar tiempo a que spawnen los objetos
+        private GameManager _gameManager;
 
-        _gameManager = FindObjectOfType<GameManager>();
-
-        while (_gameManager == null || _gameManager.Object == null || !_gameManager.Object.IsValid)
+        private void Start()
         {
-            yield return new WaitForSeconds(0.1f);
+            StartCoroutine(WaitForGameManager());
+        }
+
+        private IEnumerator WaitForGameManager()
+        {
+            // Esperar hasta que el GameManager esté spawneado y listo
+            yield return new WaitForSeconds(0.5f);
+
             _gameManager = FindObjectOfType<GameManager>();
+
+            // Esperar hasta que el GameManager sea válido
+            while (_gameManager == null || _gameManager.Object == null || !_gameManager.Object.IsValid)
+            {
+                yield return new WaitForSeconds(0.1f);
+                _gameManager = FindObjectOfType<GameManager>();
+            }
+
+            Debug.Log("[UIScore] GameManager encontrado y válido");
+
+            // Suscribirse al evento de cambio de puntuación
+            _gameManager.ScoreUpdated += OnScoreChanged;
+
+            // Mostrar puntuación inicial
+            OnScoreChanged(_gameManager.RedTeamScore, _gameManager.BlueTeamScore);
         }
 
-        Debug.Log("[ScoreUI] GameManager encontrado y listo");
-
-        // Suscribirse al evento
-        _gameManager.OnScoreChanged += UpdateScoreUI;
-
-        // Mostrar puntaje inicial
-        UpdateScoreUI(0, 0);
-    }
-
-    private void OnDestroy()
-    {
-        if (_gameManager != null)
+        private void OnDestroy()
         {
-            _gameManager.OnScoreChanged -= UpdateScoreUI;
+            // Desuscribirse del evento al destruir el objeto
+            if (_gameManager != null)
+            {
+                _gameManager.ScoreUpdated -= OnScoreChanged;
+            }
         }
-    }
 
-    private void UpdateScoreUI(int redScore, int blueScore)
-    {
-        if (RedScoreText != null)
-            RedScoreText.text = $"Red: {redScore}";
-        
-        if (BlueScoreText != null)
-            BlueScoreText.text = $"Blue: {blueScore}";
-        
-        Debug.Log($"[ScoreUI] Scores actualizados - Red: {redScore}, Blue: {blueScore}");
+        private void OnScoreChanged(int redScore, int blueScore)
+        {
+            // Actualizar los textos en pantalla
+            if (RedScoreText != null)
+            {
+                RedScoreText.text = $"Red: {redScore}";
+            }
+
+            if (BlueScoreText != null)
+            {
+                BlueScoreText.text = $"Blue: {blueScore}";
+            }
+
+            Debug.Log($"[UIScore] Puntuaciones actualizadas - Red: {redScore}, Blue: {blueScore}");
+        }
     }
 }

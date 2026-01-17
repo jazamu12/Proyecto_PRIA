@@ -12,10 +12,10 @@ namespace Starter.Shooter
         public GameObject VictoryCanvas;
         public TextMeshProUGUI VictoryText;
 
-        [Networked]
+        [Networked, OnChangedRender(nameof(OnScoreChanged))]
         public int RedTeamScore { get; set; }
 
-        [Networked]
+        [Networked, OnChangedRender(nameof(OnScoreChanged))]
         public int BlueTeamScore { get; set; }
 
         [Networked]
@@ -26,44 +26,47 @@ namespace Starter.Shooter
 
         private SpawnPoint[] _spawnPoints;
 
-        public event System.Action<int, int> OnScoreChanged;
+        // Evento para notificar cambios de puntuación
+        public event System.Action<int, int> ScoreUpdated;
 
         private Dictionary<Team, int> _teamCounts = new Dictionary<Team, int>()
         {
             { Team.Red, 0 },
             { Team.Blue, 0 }
         };
-
-        private int _lastRedScore = -1;
-        private int _lastBlueScore = -1;
-
+        
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
+        public void RPC_PlayerDied(Team deadPlayerTeam)
+        {
+            Debug.Log($"[GameManager RPC] Player died from team {deadPlayerTeam}");
+            AddPointToOppositeTeam(deadPlayerTeam);
+        }
+        
         public void AddPointToOppositeTeam(Team deadPlayerTeam)
         {
-            // Solo incrementar si TENGO autoridad sobre MIS propiedades
+            // Solo el servidor puede modificar el score
             if (!HasStateAuthority)
                 return;
 
             if (deadPlayerTeam == Team.Red) 
             {
                 BlueTeamScore++;
+                Debug.Log($"[GameManager] Blue team scored! New score: {BlueTeamScore}");
             }
             else 
             {
                 RedTeamScore++;
+                Debug.Log($"[GameManager] Red team scored! New score: {RedTeamScore}");
             }
 
             CheckVictory();
         }
 
-        public override void Render()
+        // Este método se llama automáticamente cuando cambian los scores
+        private void OnScoreChanged()
         {
-            // Detectar cambios en scores y notificar al UI
-            if (_lastRedScore != RedTeamScore || _lastBlueScore != BlueTeamScore)
-            {
-                _lastRedScore = RedTeamScore;
-                _lastBlueScore = BlueTeamScore;
-                OnScoreChanged?.Invoke(RedTeamScore, BlueTeamScore);
-            }
+            Debug.Log($"[GameManager] OnScoreChanged - Red: {RedTeamScore}, Blue: {BlueTeamScore}");
+            ScoreUpdated?.Invoke(RedTeamScore, BlueTeamScore);
         }
 
         private void CheckVictory()

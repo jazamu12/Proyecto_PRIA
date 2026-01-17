@@ -89,11 +89,16 @@ namespace Starter.Shooter
             _gameManager = FindObjectOfType<GameManager>();
             Debug.Log($"[Player] Spawned - Team: {Team}, HasStateAuthority: {HasStateAuthority}");
 
+            // ELIMINADO: Ya no necesitamos suscribirnos al evento Killed
+            // if (HasStateAuthority)
+            // {
+            //     Health.Killed += OnKilled;
+            //     Debug.Log($"[Player] Subscribed to Health.Killed event");
+            // }
+
             if (HasStateAuthority)
             {
-                Health.Killed += OnKilled;
                 Nickname = PlayerPrefs.GetString("PlayerName");
-                Debug.Log($"[Player] Subscribed to Health.Killed event");
             }
 
             OnNicknameChanged();
@@ -120,64 +125,38 @@ namespace Starter.Shooter
             }
         }
 
-        private void OnKilled(Health health)
+        // NUEVO: RPC que se ejecuta en el servidor para manejar muerte
+        public void ServerRespawn()
         {
-            // Solo el servidor maneja la lógica de muerte
-            Debug.Log($"[Player] OnKilled invoked - HasStateAuthority: {HasStateAuthority}, Team: {Team}");
-            
-            if (!HasStateAuthority)
-            {
-                Debug.LogWarning("[Player] OnKilled called on client without state authority - ignoring");
-                return;
-            }
-
-            if (_gameManager != null)
-            {
-                Debug.Log($"[Player] Adding point to opposite team of {Team}");
-                _gameManager.AddPointToOppositeTeam(this.Team);
-            }
-            else
-            {
-                Debug.LogError("[Player] GameManager is null in OnKilled!");
-            }
-
-            // Respawnear inmediatamente en el spawn point del equipo
-            Debug.Log($"[Player] Respawning immediately at team spawn point");
-            ServerRespawn();
-        }
-
-        private void ServerRespawn()
-        {
-            if (!HasStateAuthority) return;
-            
-            Debug.Log($"[Player] ServerRespawn called - Current position: {transform.position}");
-            
+            // CAMBIO: Ahora este método se ejecuta en el servidor mediante RPC
+            Debug.Log($"[Player] ServerRespawn called on server");
+    
             // Obtener posición de respawn del equipo
             Vector3 spawnPos = _gameManager != null 
                 ? _gameManager.GetSpawnPosition(this.Team) 
                 : Vector3.zero;
-            
+    
             Debug.Log($"[Player] Team: {this.Team}, Spawn position: {spawnPos}");
-            
+    
             // Desactivar KCC primero
             KCC.SetActive(false);
-            
+    
             // Mover el transform directamente
             transform.position = spawnPos;
             transform.rotation = Quaternion.identity;
-            
+    
             // Reactivar el KCC en la nueva posición
             KCC.SetActive(true);
             KCC.SetPosition(spawnPos);
             KCC.SetLookRotation(0f, 0f);
-            
+    
             // Revivir (modifica variable networked)
             Health.Revive();
-            
+    
             // Resetear estado
             _moveVelocity = Vector3.zero;
             _isJumping = false;
-            
+    
             Debug.Log($"[Player] ServerRespawn completed - Transform position: {transform.position}, KCC position: {KCC.Position}");
         }
 
@@ -279,47 +258,14 @@ namespace Starter.Shooter
         private void Fire()
         {
             Vector3 shootDirection = CameraHandle.forward;
+            Vector3 shootOrigin = CameraHandle.position;
 
             Debug.Log($"[Player Fire] Shooting from {this.Nickname} (Team: {this.Team})");
 
-            if (Physics.Raycast(CameraHandle.position, shootDirection, out var hitInfo, 200f, HitMask))
-            {
-                Debug.Log($"[Player Fire] Hit something: {hitInfo.collider.name}");
-                
-                Player targetPlayer = hitInfo.collider.GetComponentInParent<Player>();
-                
-                if (targetPlayer != null)
-                {
-                    Debug.Log($"[Player Fire] Target is player: {targetPlayer.Nickname} (Team: {targetPlayer.Team})");
-                    
-                    // Verificar que no sea el mismo jugador
-                    if (targetPlayer == this)
-                    {
-                        Debug.Log($"[Player Fire] Can't shoot yourself!");
-                        return;
-                    }
-                    
-                    // Verificar que no sea del mismo equipo
-                    if (targetPlayer.Team == this.Team)
-                    {
-                        Debug.LogWarning($"[Player Fire] FRIENDLY FIRE BLOCKED! Both are {this.Team} team");
-                        return;
-                    }
-                    
-                    // Todo OK, disparar al enemigo
-                    Debug.Log($"[Player Fire] ✓ Shooting enemy {targetPlayer.Nickname} from team {targetPlayer.Team}");
-                    targetPlayer.Health.TakeHit(1, true);
-                }
-                else
-                {
-                    Debug.Log($"[Player Fire] Hit object is not a player");
-                }
-            }
-            else
-            {
-                Debug.Log($"[Player Fire] Raycast didn't hit anything");
-            }
+            // Llamar al servidor para procesar el disparo
+            RPC_ProcessShot(shootOrigin, shootDirection);
 
+            // Efectos visuales locales
             if (projectilePrefab != null && firePoint != null)
             {
                 GameObject proj = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
@@ -327,6 +273,43 @@ namespace Starter.Shooter
             }
 
             _fireCount++;
+        }
+
+// El servidor procesa todos los disparos
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RPC_ProcessShot(Vector3 origin, Vector3 direction, RpcInfo info = default)
+        {
+            Debug.Log($"[Player RPC] RPC_ProcessShot on server from {info.Source}");
+
+            if (Physics.Raycast(origin, direction, out var hitInfo, 200f, HitMask))
+            {
+                Debug.Log($"[Player RPC] Server raycast hit: {hitInfo.collider.name}");
+        
+                Player targetPlayer = hitInfo.collider.GetComponentInParent<Player>();
+        
+                if (targetPlayer != null)
+                {
+                    Debug.Log($"[Player RPC] Target is player: {targetPlayer.Nickname} (Team: {targetPlayer.Team})");
+            
+                    // Verificar que no sea el mismo jugador
+                    if (targetPlayer.Object.InputAuthority == info.Source)
+                    {
+                        Debug.Log($"[Player RPC] Can't shoot yourself!");
+                        return;
+                    }
+            
+                    // Verificar que no sea del mismo equipo
+                    if (targetPlayer.Team == this.Team)
+                    {
+                        Debug.LogWarning($"[Player RPC] FRIENDLY FIRE BLOCKED!");
+                        return;
+                    }
+            
+                    // Todo OK, disparar al enemigo
+                    Debug.Log($"[Player RPC] ✓ Applying damage to {targetPlayer.Nickname}");
+                    targetPlayer.Health.TakeHit(1, true);
+                }
+            }
         }
 
         private void ShowFireEffects()

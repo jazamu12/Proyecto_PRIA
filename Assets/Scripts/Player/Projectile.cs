@@ -20,13 +20,14 @@ public class Projectile : MonoBehaviour
         Destroy(gameObject, lifetime);
     }
 
-    // Solo mueve el efecto visual,
+    // Solo mueve el efecto visual
     public void Launch(Vector3 direction)
     {
         direction.Normalize();
         rb.linearVelocity = direction * speed; // velocidad visual
         transform.rotation = Quaternion.LookRotation(direction);
     }
+
     private void OnCollisionEnter(Collision collision)
     {
         Destroy(gameObject);

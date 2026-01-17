@@ -7,7 +7,6 @@ public class PlayerShooting : MonoBehaviour
     public Transform firePoint;
     public GameObject projectilePrefab;
     public LayerMask hitMask;
-
     public float projectileSpeed = 20f;
     public float fireRate = 0.5f;
 
@@ -33,7 +32,6 @@ public class PlayerShooting : MonoBehaviour
             Player targetPlayer = hitInfo.collider.GetComponentInParent<Player>();
             if (targetPlayer != null)
             {
-                // No daño a ti mismo ni a tu equipo
                 Player shooterPlayer = GetComponent<Player>();
                 if (targetPlayer != shooterPlayer && targetPlayer.Team != shooterPlayer.Team)
                 {

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Starter
 {
     /// <summary>
-    /// Component that handle showing nicknames above player
+    /// Component that handles showing nicknames above player
     /// </summary>
     public class UINameplate : MonoBehaviour
     {
@@ -17,6 +17,13 @@ namespace Starter
             NicknameText.text = nickname;
         }
 
+        // Nuevo método para cambiar el color según el equipo
+        public void SetTeamColor(Color color)
+        {
+            if (NicknameText != null)
+                NicknameText.color = color;
+        }
+
         private void Awake()
         {
             _cameraTransform = Camera.main.transform;
@@ -26,7 +33,8 @@ namespace Starter
         private void LateUpdate()
         {
             // Rotate nameplate toward camera
-            transform.rotation = _cameraTransform.rotation;
+            if (_cameraTransform != null)
+                transform.rotation = _cameraTransform.rotation;
         }
     }
 }

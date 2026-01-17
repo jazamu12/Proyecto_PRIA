@@ -8,15 +8,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Main.unity
     guid: 99c9720ab356a0642a771bea13969a05
-  - enabled: 0
-    path: Assets/Scenes/InterfazEntrada.unity
-    guid: 6dfbf9550f06e0d42acf19c540c7b8fc
-  - enabled: 0
-    path: Assets/Scenes/FinPartida.unity
-    guid: b13ebe0841961c144bec47e944bb24ab
-  - enabled: 0
-    path: Assets/Scenes/Menu_Equipos.unity
-    guid: 6762c383fd490c548b23b58d3e409031
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

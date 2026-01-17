@@ -9,21 +9,22 @@ namespace Starter.Shooter
     public sealed class GameManager : NetworkBehaviour
     {
         public int MaxScore = 30;
-
         public Player PlayerPrefab;
         public int RedTeamScore { get; private set; }
         public GameObject VictoryCanvas;
         public TextMeshProUGUI VictoryText;
         public int BlueTeamScore { get; private set; } = 0;
-        [Networked] public PlayerRef BestHunter { get; set; }
-        public Player LocalPlayer { get; private set; }
 
+        [Networked]
+        public PlayerRef BestHunter { get; set; }
+
+        public Player LocalPlayer { get; private set; }
         public int MaxPlayersPerTeam = 3;
 
         private SpawnPoint[] _spawnPoints;
+
         public event System.Action<int, int> OnScoreChanged;
 
-        // Conteo de jugadores por equipo
         private Dictionary<Team, int> _teamCounts = new Dictionary<Team, int>()
         {
             { Team.Red, 0 },
@@ -32,17 +33,13 @@ namespace Starter.Shooter
 
         public void AddPointToOppositeTeam(Team deadPlayerTeam)
         {
-            if (deadPlayerTeam == Team.Red)
-                BlueTeamScore++;
-            else
-                RedTeamScore++;
+            if (deadPlayerTeam == Team.Red) BlueTeamScore++;
+            else RedTeamScore++;
 
-            // Llamar al evento para actualizar la UI
             OnScoreChanged?.Invoke(RedTeamScore, BlueTeamScore);
 
             Debug.Log($"Score: Red {RedTeamScore} - Blue {BlueTeamScore}");
 
-            // Revisar si algún equipo ganó
             CheckVictory();
         }
 
@@ -64,30 +61,26 @@ namespace Starter.Shooter
 
             Team selectedTeam = Equipos.SelectedTeam;
 
-            // Revisar si el equipo ya está lleno
             if (_teamCounts[selectedTeam] >= MaxPlayersPerTeam)
             {
                 Debug.Log($"No se puede spawnear en {selectedTeam}, equipo lleno.");
                 return;
             }
 
-            // Spawnear jugador
             LocalPlayer = Runner.Spawn(
                 PlayerPrefab,
                 GetSpawnPosition(selectedTeam),
                 Quaternion.identity,
                 Runner.LocalPlayer
             );
-            LocalPlayer.Team = selectedTeam;       // Para lógica local
-            LocalPlayer.team = selectedTeam;
 
+            LocalPlayer.Team = selectedTeam;
+            LocalPlayer.team = selectedTeam;
             Runner.SetPlayerObject(Runner.LocalPlayer, LocalPlayer.Object);
 
-            // Incrementar conteo del equipo
             _teamCounts[selectedTeam]++;
         }
 
-        // Obtener spawn por equipo
         public Vector3 GetSpawnPosition(Team team)
         {
             var teamSpawns = _spawnPoints.Where(sp => sp.Team == team).ToArray();
@@ -111,7 +104,6 @@ namespace Starter.Shooter
             {
                 var playerObject = Runner.GetPlayerObject(playerRef);
                 var player = playerObject != null ? playerObject.GetComponent<Player>() : null;
-
                 if (player == null) continue;
 
                 if (player.Health.IsAlive && player.ChickenKills > bestHunterKills)
@@ -126,10 +118,9 @@ namespace Starter.Shooter
         {
             if (LocalPlayer != null)
             {
-                Team team = LocalPlayer.Team; // Asumiendo que Player tiene Team
+                Team team = LocalPlayer.Team;
                 _teamCounts[team]--;
             }
-
             LocalPlayer = null;
         }
 
@@ -137,29 +128,26 @@ namespace Starter.Shooter
         {
             Debug.Log($"{winningTeam} team wins!");
 
-            // Activar canvas de victoria
             if (VictoryCanvas != null && VictoryText != null)
             {
                 VictoryCanvas.SetActive(true);
                 VictoryText.text = $"{winningTeam} Team Wins!";
             }
 
-            // Deshabilitar controles de los jugadores si quieres
-            // Ejemplo:
             foreach (var player in FindObjectsOfType<Player>())
             {
                 player.KCC.SetActive(false);
                 player.PlayerInput.enabled = false;
             }
 
-            // Opcional: reiniciar escena tras unos segundos
             Invoke(nameof(RestartGame), 5f);
         }
 
         private void RestartGame()
         {
             UnityEngine.SceneManagement.SceneManager.LoadScene(
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
+            );
         }
     }
 }

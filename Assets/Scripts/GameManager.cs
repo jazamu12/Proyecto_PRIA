@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using Fusion;
 using TMPro;
@@ -10,10 +9,14 @@ namespace Starter.Shooter
     {
         public int MaxScore = 30;
         public Player PlayerPrefab;
-        public int RedTeamScore { get; private set; }
         public GameObject VictoryCanvas;
         public TextMeshProUGUI VictoryText;
-        public int BlueTeamScore { get; private set; } = 0;
+
+        [Networked]
+        public int RedTeamScore { get; set; }
+
+        [Networked]
+        public int BlueTeamScore { get; set; }
 
         [Networked]
         public PlayerRef BestHunter { get; set; }
@@ -31,16 +34,36 @@ namespace Starter.Shooter
             { Team.Blue, 0 }
         };
 
+        private int _lastRedScore = -1;
+        private int _lastBlueScore = -1;
+
         public void AddPointToOppositeTeam(Team deadPlayerTeam)
         {
-            if (deadPlayerTeam == Team.Red) BlueTeamScore++;
-            else RedTeamScore++;
+            // Solo incrementar si TENGO autoridad sobre MIS propiedades
+            if (!HasStateAuthority)
+                return;
 
-            OnScoreChanged?.Invoke(RedTeamScore, BlueTeamScore);
-
-            Debug.Log($"Score: Red {RedTeamScore} - Blue {BlueTeamScore}");
+            if (deadPlayerTeam == Team.Red) 
+            {
+                BlueTeamScore++;
+            }
+            else 
+            {
+                RedTeamScore++;
+            }
 
             CheckVictory();
+        }
+
+        public override void Render()
+        {
+            // Detectar cambios en scores y notificar al UI
+            if (_lastRedScore != RedTeamScore || _lastBlueScore != BlueTeamScore)
+            {
+                _lastRedScore = RedTeamScore;
+                _lastBlueScore = BlueTeamScore;
+                OnScoreChanged?.Invoke(RedTeamScore, BlueTeamScore);
+            }
         }
 
         private void CheckVictory()
@@ -57,13 +80,12 @@ namespace Starter.Shooter
 
         public override void Spawned()
         {
-            _spawnPoints = FindObjectsOfType<SpawnPoint>();
+            _spawnPoints = FindObjectsOfType<SpawnPoint>(true);
 
             Team selectedTeam = Equipos.SelectedTeam;
 
             if (_teamCounts[selectedTeam] >= MaxPlayersPerTeam)
             {
-                Debug.Log($"No se puede spawnear en {selectedTeam}, equipo lleno.");
                 return;
             }
 
@@ -75,7 +97,6 @@ namespace Starter.Shooter
             );
 
             LocalPlayer.Team = selectedTeam;
-            LocalPlayer.team = selectedTeam;
             Runner.SetPlayerObject(Runner.LocalPlayer, LocalPlayer.Object);
 
             _teamCounts[selectedTeam]++;
@@ -83,16 +104,28 @@ namespace Starter.Shooter
 
         public Vector3 GetSpawnPosition(Team team)
         {
-            var teamSpawns = _spawnPoints.Where(sp => sp.Team == team).ToArray();
-            if (teamSpawns.Length == 0)
+            if (_spawnPoints == null || _spawnPoints.Length == 0)
             {
-                Debug.LogWarning($"No hay spawn points para el equipo {team}");
+                _spawnPoints = FindObjectsOfType<SpawnPoint>(true);
+            }
+
+            List<SpawnPoint> teamSpawns = new List<SpawnPoint>();
+            foreach (var spawnPoint in _spawnPoints)
+            {
+                if (spawnPoint != null && spawnPoint.Team == team && spawnPoint.gameObject.activeInHierarchy)
+                {
+                    teamSpawns.Add(spawnPoint);
+                }
+            }
+
+            if (teamSpawns.Count == 0)
+            {
                 return Vector3.zero;
             }
 
-            var spawnPoint = teamSpawns[Random.Range(0, teamSpawns.Length)];
-            var offset = Random.insideUnitCircle * spawnPoint.Radius;
-            return spawnPoint.transform.position + new Vector3(offset.x, 0f, offset.y);
+            var selectedSpawn = teamSpawns[Random.Range(0, teamSpawns.Count)];
+            var offset = Random.insideUnitCircle * selectedSpawn.Radius;
+            return selectedSpawn.transform.position + new Vector3(offset.x, 0f, offset.y);
         }
 
         public override void FixedUpdateNetwork()
@@ -126,8 +159,6 @@ namespace Starter.Shooter
 
         private void EndGame(Team winningTeam)
         {
-            Debug.Log($"{winningTeam} team wins!");
-
             if (VictoryCanvas != null && VictoryText != null)
             {
                 VictoryCanvas.SetActive(true);

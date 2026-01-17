@@ -19,7 +19,6 @@ namespace Starter.Shooter
         public Collider Hitbox;
         public Renderer[] HeadRenderers;
         public GameObject[] FirstPersonOverlayObjects;
-        public Team Team;
         public Transform firePoint;
         public GameObject projectilePrefab;
 
@@ -51,7 +50,7 @@ namespace Starter.Shooter
         public AudioClip LandAudioClip;
 
         [Networked, HideInInspector]
-        public Team team { get; set; }
+        public Team Team { get; set; }
 
         [Header("VFX")]
         public ParticleSystem DustParticles;
@@ -84,27 +83,23 @@ namespace Starter.Shooter
         private Vector3 _moveVelocity;
         private int _visibleFireCount;
         private GameManager _gameManager;
-        private bool _isDeadHandled = false;
 
         public override void Spawned()
         {
+            _gameManager = FindObjectOfType<GameManager>();
+            Debug.Log($"[Player] Spawned - Team: {Team}, HasStateAuthority: {HasStateAuthority}");
+
             if (HasStateAuthority)
             {
-                _gameManager = FindObjectOfType<GameManager>();
                 Health.Killed += OnKilled;
-
-                // Asignar nickname guardado
                 Nickname = PlayerPrefs.GetString("PlayerName");
+                Debug.Log($"[Player] Subscribed to Health.Killed event");
             }
 
-            // Actualizar nickname en UI
             OnNicknameChanged();
-
-            // Resetear visible fire count
             _visibleFireCount = _fireCount;
 
-            // Render setup según si es jugador local o remoto
-            if (HasInputAuthority) // SOLO jugador local
+            if (HasInputAuthority)
             {
                 for (int i = 0; i < HeadRenderers.Length; i++)
                     HeadRenderers[i].shadowCastingMode = ShadowCastingMode.ShadowsOnly;
@@ -115,7 +110,7 @@ namespace Starter.Shooter
 
                 KCC.Settings.ForcePredictedLookRotation = true;
             }
-            else // Jugadores remotos
+            else
             {
                 for (int i = 0; i < HeadRenderers.Length; i++)
                     HeadRenderers[i].shadowCastingMode = ShadowCastingMode.On;
@@ -127,26 +122,81 @@ namespace Starter.Shooter
 
         private void OnKilled(Health health)
         {
-            if (_isDeadHandled) return;
-            _isDeadHandled = true;
-
-            if (_gameManager != null) _gameManager.AddPointToOppositeTeam(this.Team);
+            // Solo el servidor maneja la lógica de muerte
+            Debug.Log($"[Player] OnKilled invoked - HasStateAuthority: {HasStateAuthority}, Team: {Team}");
+            
+            if (!HasStateAuthority)
+            {
+                Debug.LogWarning("[Player] OnKilled called on client without state authority - ignoring");
+                return;
+            }
 
             if (_gameManager != null)
             {
-                Vector3 spawnPos = _gameManager.GetSpawnPosition(this.Team);
-                Respawn(spawnPos);
+                Debug.Log($"[Player] Adding point to opposite team of {Team}");
+                _gameManager.AddPointToOppositeTeam(this.Team);
+            }
+            else
+            {
+                Debug.LogError("[Player] GameManager is null in OnKilled!");
             }
 
-            _isDeadHandled = false;
+            // Respawnear inmediatamente en el spawn point del equipo
+            Debug.Log($"[Player] Respawning immediately at team spawn point");
+            ServerRespawn();
+        }
+
+        private void ServerRespawn()
+        {
+            if (!HasStateAuthority) return;
+            
+            Debug.Log($"[Player] ServerRespawn called - Current position: {transform.position}");
+            
+            // Obtener posición de respawn del equipo
+            Vector3 spawnPos = _gameManager != null 
+                ? _gameManager.GetSpawnPosition(this.Team) 
+                : Vector3.zero;
+            
+            Debug.Log($"[Player] Team: {this.Team}, Spawn position: {spawnPos}");
+            
+            // Desactivar KCC primero
+            KCC.SetActive(false);
+            
+            // Mover el transform directamente
+            transform.position = spawnPos;
+            transform.rotation = Quaternion.identity;
+            
+            // Reactivar el KCC en la nueva posición
+            KCC.SetActive(true);
+            KCC.SetPosition(spawnPos);
+            KCC.SetLookRotation(0f, 0f);
+            
+            // Revivir (modifica variable networked)
+            Health.Revive();
+            
+            // Resetear estado
+            _moveVelocity = Vector3.zero;
+            _isJumping = false;
+            
+            Debug.Log($"[Player] ServerRespawn completed - Transform position: {transform.position}, KCC position: {KCC.Position}");
         }
 
         public override void FixedUpdateNetwork()
         {
+            // Si no está vivo, desactivar KCC pero NO procesar input
             if (!Health.IsAlive)
             {
-                KCC.SetActive(false);
+                if (KCC.IsActive)
+                {
+                    KCC.SetActive(false);
+                }
                 return;
+            }
+
+            // Si está vivo pero el KCC está desactivado, reactivarlo
+            if (!KCC.IsActive)
+            {
+                KCC.SetActive(true);
             }
 
             var input = PlayerInput.CurrentInput;
@@ -230,11 +280,44 @@ namespace Starter.Shooter
         {
             Vector3 shootDirection = CameraHandle.forward;
 
+            Debug.Log($"[Player Fire] Shooting from {this.Nickname} (Team: {this.Team})");
+
             if (Physics.Raycast(CameraHandle.position, shootDirection, out var hitInfo, 200f, HitMask))
             {
+                Debug.Log($"[Player Fire] Hit something: {hitInfo.collider.name}");
+                
                 Player targetPlayer = hitInfo.collider.GetComponentInParent<Player>();
-                if (targetPlayer != null && targetPlayer != this && targetPlayer.Team != this.Team)
+                
+                if (targetPlayer != null)
+                {
+                    Debug.Log($"[Player Fire] Target is player: {targetPlayer.Nickname} (Team: {targetPlayer.Team})");
+                    
+                    // Verificar que no sea el mismo jugador
+                    if (targetPlayer == this)
+                    {
+                        Debug.Log($"[Player Fire] Can't shoot yourself!");
+                        return;
+                    }
+                    
+                    // Verificar que no sea del mismo equipo
+                    if (targetPlayer.Team == this.Team)
+                    {
+                        Debug.LogWarning($"[Player Fire] FRIENDLY FIRE BLOCKED! Both are {this.Team} team");
+                        return;
+                    }
+                    
+                    // Todo OK, disparar al enemigo
+                    Debug.Log($"[Player Fire] ✓ Shooting enemy {targetPlayer.Nickname} from team {targetPlayer.Team}");
                     targetPlayer.Health.TakeHit(1, true);
+                }
+                else
+                {
+                    Debug.Log($"[Player Fire] Hit object is not a player");
+                }
+            }
+            else
+            {
+                Debug.Log($"[Player Fire] Raycast didn't hit anything");
             }
 
             if (projectilePrefab != null && firePoint != null)
@@ -242,15 +325,8 @@ namespace Starter.Shooter
                 GameObject proj = Instantiate(projectilePrefab, firePoint.position, Quaternion.identity);
                 proj.GetComponent<Projectile>()?.Launch(shootDirection);
             }
-        }
 
-        private void Respawn(Vector3 position)
-        {
-            ChickenKills = 0;
-            Health.Revive();
-            KCC.SetPosition(position);
-            KCC.SetLookRotation(0f, 0f);
-            _moveVelocity = Vector3.zero;
+            _fireCount++;
         }
 
         private void ShowFireEffects()

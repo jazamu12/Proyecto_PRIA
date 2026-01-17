@@ -41,7 +41,6 @@ namespace Starter
 
 			_runnerInstance = Instantiate(RunnerPrefab);
 
-			// Add listener for shutdowns so we can handle unexpected shutdowns
 			var events = _runnerInstance.GetComponent<NetworkEvents>();
 			events.OnShutdown.AddListener(OnShutdown);
 
@@ -53,8 +52,6 @@ namespace Starter
 				GameMode = Application.isEditor && ForceSinglePlayer ? GameMode.Single : GameMode.Shared,
 				SessionName = RoomText.text,
 				PlayerCount = MaxPlayerCount,
-				// We need to specify a session property for matchmaking to decide where the player wants to join.
-				// Otherwise players from Platformer scene could connect to ThirdPersonCharacter game etc.
 				SessionProperties = new Dictionary<string, SessionProperty> {["GameMode"] = GameModeIdentifier},
 				Scene = sceneInfo,
 			};
@@ -74,7 +71,6 @@ namespace Starter
 				StatusText.text = $"Connection Failed: {startTask.Result.ShutdownReason}";
 			}
 		}
-
 		public async void DisconnectClicked()
 		{
 			await Disconnect();

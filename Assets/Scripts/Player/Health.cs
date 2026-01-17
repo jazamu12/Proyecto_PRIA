@@ -39,6 +39,15 @@ namespace Starter.Shooter
 			if (IsAlive == false)
 				return;
 
+			// PROTECCIÓN: Verificar que no sea fuego amigo
+			Player thisPlayer = GetComponent<Player>();
+			if (thisPlayer != null && Runner != null)
+			{
+				// Obtener quién está llamando a TakeHit (el atacante)
+				// Esto se puede hacer verificando el InputAuthority actual del RPC
+				// Por ahora, confiamos en la verificación del Fire()
+			}
+
 			RPC_TakeHit(damage, reportKill);
 
 			if (HasStateAuthority == false)
@@ -52,6 +61,7 @@ namespace Starter.Shooter
 
 		public void Revive()
 		{
+			Debug.Log($"[Health] Reviving - Setting health to {InitialHealth}");
 			_networkHealth = InitialHealth;
 			_deathCooldown = default;
 		}
@@ -102,29 +112,39 @@ namespace Starter.Shooter
 		private void RPC_TakeHit(int damage, bool reportKill = false, RpcInfo info = default)
 		{
 			if (IsAlive == false)
+			{
+				Debug.Log("[Health] RPC_TakeHit called but player is already dead");
 				return;
+			}
 
+			Debug.Log($"[Health] Taking {damage} damage. Current health: {_networkHealth}");
 			_networkHealth -= damage;
 
 			if (IsAlive == false)
 			{
 				// Entity died, let's start death cooldown
 				_networkHealth = 0;
-				_deathCooldown = TickTimer.CreateFromSeconds(Runner,  DeathTime);
+				_deathCooldown = TickTimer.CreateFromSeconds(Runner, DeathTime);
+
+				Debug.Log($"[Health] Player died! Invoking Killed event on server");
+
+				// IMPORTANTE: Invocar el evento Killed directamente en el servidor
+				// El servidor tiene state authority y es quien maneja el respawn
+				Killed?.Invoke(this);
 
 				if (reportKill)
 				{
-					// We are using targeted RPC to send kill confirmation
-					// only to the killer client
-					RPC_KilledBy(info.Source);
+					// Opcionalmente, notificar al killer (para estadísticas, UI, etc)
+					RPC_NotifyKiller(info.Source);
 				}
 			}
 		}
 
 		[Rpc(RpcSources.StateAuthority, RpcTargets.All)]
-		private void RPC_KilledBy([RpcTarget] PlayerRef playerRef)
+		private void RPC_NotifyKiller([RpcTarget] PlayerRef playerRef)
 		{
-			Killed?.Invoke(this);
+			Debug.Log($"[Health] RPC_NotifyKiller - Notifying player {playerRef} of their kill");
+			// Aquí podrías agregar lógica para mostrar mensaje de kill al jugador que mató
 		}
 
 		private int GetLocalDataExpirationTick()

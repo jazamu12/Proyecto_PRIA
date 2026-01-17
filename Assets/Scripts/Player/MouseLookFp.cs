@@ -77,8 +77,13 @@ public class MouseLookFp : MonoBehaviour
 
     void FixedUpdate()
     {
-        // Aplicar la rotación al Rigidbody en FixedUpdate
-        if (playerRb is not null)
+        if (playerRb == null && playerBody != null)
+        {
+            playerRb = playerBody.GetComponent<Rigidbody>();
+            if (playerRb == null) return;
+        }
+
+        if (playerRb != null)
         {
             Quaternion targetRotation = Quaternion.Euler(0f, yRotation, 0f);
             playerRb.MoveRotation(targetRotation);

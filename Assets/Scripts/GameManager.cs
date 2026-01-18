@@ -131,6 +131,8 @@ namespace Starter.Shooter
             Debug.Log($"[GameManager] Jugador unido al equipo {selectedTeam}. Total: {currentTeamCount + 1}/{MaxPlayersPerTeam}");
         }
 
+        // Reemplaza el método GetSpawnPosition en GameManager.cs con este:
+
         public Vector3 GetSpawnPosition(Team team)
         {
             if (_spawnPoints == null || _spawnPoints.Length == 0)
@@ -138,10 +140,13 @@ namespace Starter.Shooter
                 _spawnPoints = FindObjectsOfType<SpawnPoint>(true);
             }
 
+            // 1. Filtrar spawns del equipo correcto
             List<SpawnPoint> teamSpawns = new List<SpawnPoint>();
             foreach (var spawnPoint in _spawnPoints)
             {
-                if (spawnPoint != null && spawnPoint.Team == team && spawnPoint.gameObject.activeInHierarchy)
+                if (spawnPoint != null && 
+                    spawnPoint.Team == team && 
+                    spawnPoint.gameObject.activeInHierarchy)
                 {
                     teamSpawns.Add(spawnPoint);
                 }
@@ -149,12 +154,40 @@ namespace Starter.Shooter
 
             if (teamSpawns.Count == 0)
             {
+                Debug.LogWarning($"[GameManager] No se encontraron spawns para el equipo {team}");
                 return Vector3.zero;
             }
 
-            var selectedSpawn = teamSpawns[Random.Range(0, teamSpawns.Count)];
-            var offset = Random.insideUnitCircle * selectedSpawn.Radius;
-            return selectedSpawn.transform.position + new Vector3(offset.x, 0f, offset.y);
+            // 2. Intentar encontrar un spawn disponible
+            List<SpawnPoint> availableSpawns = new List<SpawnPoint>();
+            foreach (var spawn in teamSpawns)
+            {
+                if (spawn.IsAvailable())
+                {
+                    availableSpawns.Add(spawn);
+                }
+            }
+
+            SpawnPoint selectedSpawn;
+
+            // 3. Si hay spawns disponibles, usar uno de ellos
+            if (availableSpawns.Count > 0)
+            {
+                selectedSpawn = availableSpawns[Random.Range(0, availableSpawns.Count)];
+                Debug.Log($"[GameManager] Spawn disponible encontrado: {selectedSpawn.gameObject.name}");
+            }
+            else
+            {
+                // 4. Si todos están ocupados, usar el que hace más tiempo que se usó
+                selectedSpawn = teamSpawns[0];
+                Debug.LogWarning($"[GameManager] Todos los spawns ocupados, usando el menos reciente: {selectedSpawn.gameObject.name}");
+            }
+
+            // 5. Marcar el spawn como usado
+            selectedSpawn.MarkAsUsed();
+
+            // 6. Obtener posición dentro del radio
+            return selectedSpawn.GetSpawnPosition();
         }
 
         public override void FixedUpdateNetwork()

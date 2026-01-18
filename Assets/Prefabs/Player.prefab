@@ -378,10 +378,9 @@ MonoBehaviour:
   - {fileID: 4223813532148550129}
   - {fileID: 7348894790141556170}
   - {fileID: 9101397391339694623}
-  Team: 0
   firePoint: {fileID: 2879063722399473777}
   projectilePrefab: {fileID: 7927059584316689530, guid: ba2743e45c677d64294a1b618730acdd, type: 3}
-  WalkSpeed: 2
+  WalkSpeed: 10
   JumpImpulse: 10
   UpGravity: 25
   DownGravity: 40
@@ -400,7 +399,7 @@ MonoBehaviour:
   FootstepSound: {fileID: 7822257894759364770}
   JumpAudioClip: {fileID: 8300000, guid: b54bd78c79f13884c99e59118a259843, type: 3}
   LandAudioClip: {fileID: 8300000, guid: 8f8436c85c8a70744a901db5441ee0ee, type: 3}
-  _team: 0
+  _Team: 0
   DustParticles: {fileID: 4917586891687763835}
   _Nickname: 
   _ChickenKills: 0

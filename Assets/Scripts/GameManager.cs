@@ -26,6 +26,7 @@ namespace Starter.Shooter
 
         [Networked]
         public Team WinningTeam { get; set; }
+        
         public Player LocalPlayer { get; private set; }
         public int MaxPlayersPerTeam = 3;
 
@@ -34,12 +35,6 @@ namespace Starter.Shooter
         // Evento para notificar cambios de puntuación
         public event System.Action<int, int> ScoreUpdated;
 
-        private Dictionary<Team, int> _teamCounts = new Dictionary<Team, int>()
-        {
-            { Team.Red, 0 },
-            { Team.Blue, 0 }
-        };
-        
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
         public void RPC_PlayerDied(Team deadPlayerTeam)
         {
@@ -49,7 +44,6 @@ namespace Starter.Shooter
         
         public void AddPointToOppositeTeam(Team deadPlayerTeam)
         {
-            // Solo el servidor puede modificar el score
             if (!HasStateAuthority)
                 return;
 
@@ -67,7 +61,6 @@ namespace Starter.Shooter
             CheckVictory();
         }
 
-        // Este método se llama automáticamente cuando cambian los scores
         private void OnScoreChanged()
         {
             Debug.Log($"[GameManager] OnScoreChanged - Red: {RedTeamScore}, Blue: {BlueTeamScore}");
@@ -86,14 +79,42 @@ namespace Starter.Shooter
             }
         }
 
+        private int GetTeamPlayerCount(Team team)
+        {
+            int count = 0;
+            foreach (var playerRef in Runner.ActivePlayers)
+            {
+                var playerObject = Runner.GetPlayerObject(playerRef);
+                if (playerObject != null)
+                {
+                    var player = playerObject.GetComponent<Player>();
+                    if (player != null && player.Team == team)
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
         public override void Spawned()
         {
             _spawnPoints = FindObjectsOfType<SpawnPoint>(true);
 
             Team selectedTeam = Equipos.SelectedTeam;
 
-            if (_teamCounts[selectedTeam] >= MaxPlayersPerTeam)
+            int currentTeamCount = GetTeamPlayerCount(selectedTeam);
+            
+            if (currentTeamCount >= MaxPlayersPerTeam)
             {
+                Debug.LogWarning($"[GameManager] No puedes unirte al equipo {selectedTeam}. Está lleno ({currentTeamCount}/{MaxPlayersPerTeam})");
+                
+                var equipos = FindObjectOfType<Equipos>();
+                if (equipos != null)
+                {
+                    equipos.ShowTeamFullPanel(selectedTeam);
+                }
+                
                 return;
             }
 
@@ -107,7 +128,7 @@ namespace Starter.Shooter
             LocalPlayer.Team = selectedTeam;
             Runner.SetPlayerObject(Runner.LocalPlayer, LocalPlayer.Object);
 
-            _teamCounts[selectedTeam]++;
+            Debug.Log($"[GameManager] Jugador unido al equipo {selectedTeam}. Total: {currentTeamCount + 1}/{MaxPlayersPerTeam}");
         }
 
         public Vector3 GetSpawnPosition(Team team)
@@ -157,11 +178,6 @@ namespace Starter.Shooter
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            if (LocalPlayer != null)
-            {
-                Team team = LocalPlayer.Team;
-                _teamCounts[team]--;
-            }
             LocalPlayer = null;
         }
 
@@ -172,34 +188,134 @@ namespace Starter.Shooter
 
             WinningTeam = winningTeam;
             GameEnded = true;
+            
+            RPC_EndGameForAll(winningTeam);
         }
 
-        private void RestartGame()
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        private void RPC_EndGameForAll(Team winningTeam)
         {
-            UnityEngine.SceneManagement.SceneManager.LoadScene(
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
-            );
+            Debug.Log($"[GameManager RPC] RPC_EndGameForAll called for {winningTeam} team on {(Runner.IsServer ? "HOST" : "CLIENT")} - LocalPlayer: {Runner.LocalPlayer}");
+            
+            WinningTeam = winningTeam;
+            
+            ShowVictoryPanel();
+
+            // Desactivar todos los jugadores
+            foreach (var player in FindObjectsOfType<Player>())
+            {
+                if (player.KCC != null)
+                    player.KCC.SetActive(false);
+                if (player.PlayerInput != null)
+                    player.PlayerInput.enabled = false;
+            }
+            
+            // Crear un GameObject temporal que sobreviva a la destrucción de Fusion
+            GameObject tempObject = new GameObject("GameEndHandler");
+            DontDestroyOnLoad(tempObject);
+            var handler = tempObject.AddComponent<GameEndHandler>();
+            handler.Initialize(5f);
         }
+        
         private void OnGameEnded()
         {
-            if (!GameEnded)
-                return;
+            // Este método ya no se usa
+        }
 
-            Debug.Log($"[GameManager] Game ended. Winner: {WinningTeam}");
+        private void ShowVictoryPanel()
+        {
+            if (VictoryCanvas == null)
+            {
+                VictoryCanvas = GameObject.Find("VictoryCanvas");
+            }
+            
+            if (VictoryText == null && VictoryCanvas != null)
+            {
+                VictoryText = VictoryCanvas.GetComponentInChildren<TextMeshProUGUI>();
+            }
 
             if (VictoryCanvas != null && VictoryText != null)
             {
                 VictoryCanvas.SetActive(true);
                 VictoryText.text = $"{WinningTeam} Team Wins!";
+                Debug.Log($"[GameManager] Victory panel shown for {WinningTeam} team");
             }
-
-            foreach (var player in FindObjectsOfType<Player>())
+            else
             {
-                player.KCC.SetActive(false);
-                player.PlayerInput.enabled = false;
+                Debug.LogError($"[GameManager] Cannot show victory panel!");
             }
+        }
 
-            Invoke(nameof(RestartGame), 5f);
+        private System.Collections.IEnumerator ReturnToMainMenuCoroutine()
+        {
+            Debug.Log($"[GameManager] Starting ReturnToMainMenu coroutine on {(Runner.IsServer ? "HOST" : "CLIENT")} - LocalPlayer: {Runner.LocalPlayer}");
+            
+            // Esperar 5 segundos
+            yield return new WaitForSeconds(5f);
+            
+            Debug.Log($"[GameManager] 5 seconds passed, disconnecting on {(Runner.IsServer ? "HOST" : "CLIENT")}");
+            
+            // Desbloquear cursor
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            // Buscar UIGameMenu
+            var gameMenu = FindObjectOfType<Starter.UIGameMenu>();
+            if (gameMenu != null)
+            {
+                Debug.Log($"[GameManager] Found UIGameMenu, calling Disconnect on {(Runner.IsServer ? "HOST" : "CLIENT")}");
+                // Llamar a Disconnect de forma asíncrona
+                gameMenu.DisconnectClicked();
+            }
+            else
+            {
+                // Fallback: recargar la escena directamente
+                Debug.LogWarning("[GameManager] UIGameMenu not found, reloading scene directly");
+                UnityEngine.SceneManagement.SceneManager.LoadScene(
+                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
+                );
+            }
+        }
+    }
+
+    // Clase auxiliar independiente de Fusion para manejar el fin del juego
+    public class GameEndHandler : MonoBehaviour
+    {
+        public void Initialize(float delay)
+        {
+            Debug.Log($"[GameEndHandler] Created and starting coroutine with {delay}s delay");
+            StartCoroutine(ReturnToMenuAfterDelay(delay));
+        }
+
+        private System.Collections.IEnumerator ReturnToMenuAfterDelay(float delay)
+        {
+            Debug.Log($"[GameEndHandler] Waiting {delay} seconds...");
+            yield return new WaitForSeconds(delay);
+            
+            Debug.Log("[GameEndHandler] Time's up! Returning to menu...");
+            
+            // Desbloquear cursor
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            // Buscar UIGameMenu
+            var gameMenu = FindObjectOfType<Starter.UIGameMenu>();
+            if (gameMenu != null)
+            {
+                Debug.Log("[GameEndHandler] Found UIGameMenu, calling Disconnect");
+                gameMenu.DisconnectClicked();
+            }
+            else
+            {
+                // Fallback: recargar la escena directamente
+                Debug.LogWarning("[GameEndHandler] UIGameMenu not found, reloading scene");
+                UnityEngine.SceneManagement.SceneManager.LoadScene(
+                    UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
+                );
+            }
+            
+            // Destruir este objeto temporal después de usarlo
+            Destroy(gameObject);
         }
     }
 }
